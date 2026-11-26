@@ -23,7 +23,8 @@ import { SettingsPanel, type PanelResult, extensionVersion } from "@maheidem/pi-
 ```
 
 The package ships compiled JavaScript (`dist/*.js`) and declarations (`dist/*.d.ts`).
-The real pi loads it from `node_modules`, and so do Node, `tsx` and `tsc` in tests.
+The real pi loads it from `node_modules` through its own extension loader.
+The Node tests of an extension load the same compiled `dist/` files, and `tsc` reads the `dist/*.d.ts` declarations.
 
 Exports of `@maheidem/pi-panel-kit`:
 

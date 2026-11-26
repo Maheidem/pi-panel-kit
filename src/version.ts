@@ -1,6 +1,5 @@
 /**
- * ui/version.ts — canonical loaded-version provenance (S2, pi-panel-kit
- * stage 1).
+ * version.ts — the loaded-version helper of @maheidem/pi-panel-kit.
  *
  * WHY THIS EXISTS
  * A running Pi session keeps whatever extension code it loaded at startup;
