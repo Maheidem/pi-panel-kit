@@ -72,7 +72,7 @@ await tarballTests(new URL("..", import.meta.url));
 
 ```bash
 npm install
-npm run typecheck   # tsc against the pi release that runs
+npm run typecheck   # builds dist/, then tsc against the pi release that runs
 npm test            # builds dist/, then runs tests/run.mjs
 npm pack --dry-run  # review the file list
 ```
