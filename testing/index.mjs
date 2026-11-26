@@ -139,21 +139,89 @@ function packageName(specifier) {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
-
-/** Module specifiers that a source file imports or re-exports. */
+/**
+ * Module specifiers that a source file imports or re-exports:
+ * `import ... from "x"` (also `import type`, multi-line lists), `import "x"`,
+ * `export ... from "x"` and `import("x")` with a string literal argument.
+ *
+ * Method: a masked copy of the source replaces comments with spaces and the body
+ * of each string, template and regex literal with spaces (quotes stay). The
+ * patterns run on the masked copy, so the word `from` or `import` inside a string,
+ * a template, a regex or a comment does not match. Each specifier is then read
+ * from the original source at the same offset.
+ *
+ * Known limits (no parser): a `/` after `)` is read as division, so a regex
+ * literal directly after `)` (for example `if (x) /re/.test(y)`) can mask wrong;
+ * `${...}` code inside a template is masked too, so an import there is not found.
+ */
 export function importSpecifiers(source) {
-  const text = stripComments(source);
+  const masked = maskLiterals(source);
   const specifiers = new Set();
   const patterns = [
-    /\bfrom\s*["']([^"']+)["']/g,
-    /\bimport\s*["']([^"']+)["']/g,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+    // import a from "x" | import type { A } from "x" | export * as n from "x" | export { a } from "x"
+    /(?<![\w$.])(?:import|export)(?:\s+type)?[\s\w$,{}*]*?[\s}*]from\s*(["'])( *)\1/g,
+    // import "x"
+    /(?<![\w$.])import\s*(["'])( *)\1/g,
+    // import("x") | import("x", { with: ... })
+    /(?<![\w$.])import\s*\(\s*(["'])( *)\1\s*[,)]/g,
   ];
-  for (const pattern of patterns) for (const match of text.matchAll(pattern)) specifiers.add(match[1]);
+  for (const pattern of patterns) {
+    for (const match of masked.matchAll(pattern)) {
+      const start = match.index + match[0].lastIndexOf(match[1] + match[2] + match[1]) + 1;
+      const specifier = source.slice(start, start + match[2].length);
+      if (specifier) specifiers.add(specifier);
+    }
+  }
   return [...specifiers];
+}
+
+const REGEX_KEYWORD = /(?<![\w$.])(?:return|typeof|case|throw|yield|await|void|delete|in|of)\s*$/;
+
+/** Copy of `source` with the same length: comments and literal bodies become spaces. */
+function maskLiterals(source) {
+  const out = source.split("");
+  const blank = (from, to) => {
+    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " ";
+  };
+  let i = 0;
+  let previous = ""; // last code character that is not white space
+  while (i < source.length) {
+    const char = source[i];
+    const next = source[i + 1];
+    if (char === "/" && next === "/") {
+      const end = source.indexOf("\n", i);
+      const stop = end < 0 ? source.length : end;
+      blank(i, stop);
+      i = stop;
+    } else if (char === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end < 0 ? source.length : end + 2;
+      blank(i, stop);
+      i = stop;
+    } else if (char === '"' || char === "'" || char === "`") {
+      let j = i + 1;
+      while (j < source.length && source[j] !== char && !(char !== "`" && source[j] === "\n")) j += source[j] === "\\" ? 2 : 1;
+      blank(i + 1, Math.min(j, source.length));
+      i = j + 1;
+      previous = char;
+    } else if (char === "/" && (previous === "" || /[(,=:[!&|?{};+\-*%<>~^]/.test(previous) || REGEX_KEYWORD.test(source.slice(Math.max(0, i - 12), i)))) {
+      let j = i + 1;
+      let inClass = false;
+      while (j < source.length && source[j] !== "\n" && (inClass || source[j] !== "/")) {
+        if (source[j] === "\\") j++;
+        else if (source[j] === "[") inClass = true;
+        else if (source[j] === "]") inClass = false;
+        j++;
+      }
+      blank(i + 1, Math.min(j, source.length));
+      i = j + 1;
+      previous = "/";
+    } else {
+      if (!/\s/.test(char)) previous = char;
+      i++;
+    }
+  }
+  return out.join("");
 }
 
 /** The file list of `npm pack --dry-run`, without lifecycle scripts. */

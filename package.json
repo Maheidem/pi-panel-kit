@@ -1,6 +1,6 @@
 {
   "name": "@maheidem/pi-panel-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared UI parts for pi extensions: settings panel, frame, report panel, secret field, tool cards, formatters, version helper, JSON store.",
   "type": "module",
   "license": "MIT",

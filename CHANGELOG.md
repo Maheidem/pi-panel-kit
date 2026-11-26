@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1]
+
+- Fix: `importSpecifiers` (and so `tarballTests`) no longer reads the word `from` in a string, a call argument, a comment or an object key as an import. It now finds only real `import`, `export ... from` and `import("x")` specifiers.
+
 ## [0.1.0]
 
 - First release. The package holds the UI parts that extensions copied before:
